@@ -281,6 +281,35 @@ the prompt if no supported reply was recorded. Missing prompts and invalid
 exports leave the previous page and index entry intact. The secret scan and
 `maxFileSize` apply to both pages and indexes. Keep the archive private.
 
+### Check session coverage
+
+Run `vefkit archive --dry-run` before updating your archive. Each Markdown
+source gets a separate report, including sessions whose pages did not change.
+
+```text
+    Antigravity: 5 candidates, 2 with replies, 1 prompt only, 0 without a prompt, 2 skipped
+    skipped sessions: 1 invalid or incomplete session JSONL, 1 no supported session content
+    keeping 1 previous page for skipped inputs
+! Earlier messages changed or disappeared in 1 Antigravity session. Check Git history for earlier committed versions.
+    ! agy/example.session.md
+```
+
+Each selected input counts once. A page with replies has at least one user
+message followed by assistant text. A prompt-only page has no such reply.
+Claude Code can also produce pages without a prompt, such as a tool-only
+session. Skipped inputs count even when an earlier page stays in the index.
+Excluded files, indexes and pages kept after source removal are outside the
+count. Use `--verbose` for individual skip reasons.
+
+The warning means that previous user or assistant messages no longer appear
+in the same order at the start of the new page. An edit or a compacted log
+can cause this, even if the file grew. Dates and tool sections are ignored.
+An ordinary archive run still replaces the page if the scan passes, even
+with `"mirror": false`. Previous commits remain in Git history.
+
+Both dry runs and ordinary runs report the plan before scanning. A count
+cannot prove that the original log was complete or that a commit succeeded.
+
 ### What is never copied
 
 Built in, no configuration needed:

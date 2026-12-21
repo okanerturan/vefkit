@@ -1,13 +1,13 @@
 import type { SessionFormat } from "../config.js";
 
-const names: Record<SessionFormat, string> = {
+export const sessionNames: Record<SessionFormat, string> = {
   "claude-code": "Claude Code", antigravity: "Antigravity", opencode: "OpenCode", muse: "Muse Code",
 };
 
 /** Markers distinguish each reader's output, including when mirror mode is on. */
 export function sessionHeaders(format: SessionFormat = "claude-code") {
   const key = format === "claude-code" ? "claude" : format;
-  const name = names[format];
+  const name = sessionNames[format];
   return {
     page: `<!-- vefkit:${key}-session -->\n# ${name} session\n\n`,
     index: `<!-- vefkit:${key}-index -->\n# ${name} sessions\n\n`,

@@ -2,6 +2,7 @@ import { existsSync, lstatSync } from "node:fs";
 import path from "node:path";
 import { ConfigError, type ArchiveConfig, type ArchiveSource } from "../config.js";
 import * as git from "./git.js";
+import { sessionNames } from "./session-page.js";
 import { scanFile } from "./secrets.js";
 import {
   applyPlan,
@@ -76,6 +77,26 @@ export function formatSkippedSummary(skipped: readonly SkippedEntry[]): string {
   return `    excluded: ${parts.join(", ")}`;
 }
 
+function printCoverage(log: Logger, plan: SourcePlan, verbose: boolean): void {
+  const c = plan.coverage;
+  if (!c) return;
+  const name = sessionNames[plan.source.sessionFormat ?? "claude-code"];
+  log(`    ${name}: ${plural(c.candidates, "candidate")}, ${c.withReplies} with replies, ` +
+    `${c.promptOnly} prompt only, ${c.withoutPrompt} without a prompt, ${c.skipped} skipped`);
+  if (c.skipped) {
+    const reasons = Object.entries(c.skipReasons)
+      .sort(([a, countA], [b, countB]) => countB - countA || a.localeCompare(b))
+      .map(([reason, count]) => `${count} ${reason}`);
+    log("    skipped sessions: " + reasons.join(", "));
+    if (c.retained) log(`    keeping ${plural(c.retained, "previous page")} for skipped inputs`);
+  }
+  if (c.rewritten.length) {
+    log(`! Earlier messages changed or disappeared in ${plural(c.rewritten.length, name + " session")}. ` +
+      "Check Git history for earlier committed versions.");
+    printList(log, "!", c.rewritten, verbose);
+  }
+}
+
 function printPlans(log: Logger, plans: readonly SourcePlan[], verbose: boolean): void {
   for (const plan of plans) {
     if (plan.missing) {
@@ -84,20 +105,22 @@ function printPlans(log: Logger, plans: readonly SourcePlan[], verbose: boolean)
     }
     // Source-side symlinks are counted next to the ordinary excludes so a
     // skipped link is visible even without --verbose (see walkSource).
-    const symlinks = plan.skipped.filter((s) => s.reason === "symlink").length;
+    const excluded = plan.coverage ? plan.skipped.filter(s => !s.conversion) : plan.skipped;
+    const symlinks = excluded.filter((s) => s.reason === "symlink").length;
     log(
       `✓ ${plan.source.from} → ${plan.source.to}/  ` +
         `+${plan.add.length} ~${plan.modify.length} -${plan.remove.length}, ` +
-        `${plan.unchanged} unchanged, ${plan.skipped.length} excluded, ` +
+        `${plan.unchanged} unchanged, ${excluded.length} excluded, ` +
         `${plural(symlinks, "symlink")} skipped`,
     );
     printList(log, "+", plan.add.map((f) => f.rel), verbose);
     printList(log, "~", plan.modify.map((f) => f.rel), verbose);
     printList(log, "-", plan.remove, verbose);
-    if (!verbose && plan.skipped.length > 0) log(formatSkippedSummary(plan.skipped));
+    if (!verbose && excluded.length > 0) log(formatSkippedSummary(excluded));
     if (verbose) {
       for (const s of plan.skipped) log(`    ! ${plan.source.to}/${s.rel}  (${s.reason})`);
     }
+    printCoverage(log, plan, verbose);
   }
 }
 

@@ -124,6 +124,38 @@ test("dry run, first commit, unchanged rerun and one changed session", t => {
   assert.equal(statSync(page).mtimeMs, mtime);
 });
 
+test("Claude coverage ignores tools, quoted headings and pages retained after cleanup", t => {
+  const { run, config, garden, lines } = setup(t);
+  config.mirror = false;
+  rmSync(garden, { recursive: true });
+  mkdirSync(garden);
+  const tool = JSON.stringify({ type: "user", message: {
+    content: [{ type: "tool_result", content: "## User\n## Assistant\nprivate tool text" }],
+  } });
+  const answer = JSON.stringify({ type: "assistant", message: { content: "A reply" } });
+  writeFileSync(path.join(garden, "tool.jsonl"), tool);
+  writeFileSync(path.join(garden, "assistant.jsonl"), answer);
+  writeFileSync(path.join(garden, "earlier.jsonl"), answer + "\n" + user("Still waiting"));
+  writeFileSync(path.join(garden, "prompt.jsonl"), user("## Assistant") + "\n" + tool);
+  const full = path.join(garden, "full.jsonl");
+  writeFileSync(full, [user("Question"), tool, answer].join("\n"));
+  const initial = run();
+  assert.deepEqual(initial.plans[0]!.coverage, {
+    candidates: 5, withReplies: 1, promptOnly: 2, withoutPrompt: 2,
+    skipped: 0, skipReasons: {}, retained: 0, rewritten: [],
+  });
+  config.sources[0]!.toolResultLines = 0;
+  assert.deepEqual(run().plans[0]!.coverage?.rewritten, []);
+  writeFileSync(full, [user("Changed"), answer].join("\n"));
+  assert.deepEqual(run({ dryRun: true }).plans[0]!.coverage?.rewritten, ["sessions/garden/full.session.md"]);
+  rmSync(garden, { recursive: true });
+  const empty = run();
+  assert.equal(empty.status, "no-changes");
+  assert.equal(empty.plans[0]!.coverage?.candidates, 0);
+  assert.equal(empty.plans[0]!.coverage?.retained, 0);
+  assert.ok(!lines.join("\n").includes("private tool text"));
+});
+
 test("a finding in rendered Markdown blocks all sources and reports the output line", t => {
   const { run, config, git, lines, garden, repo } = setup(t);
   const fake = "ghp" + "_" + "b9HgK8am3vx2".repeat(3);
@@ -138,6 +170,7 @@ test("a finding in rendered Markdown blocks all sources and reports the output l
   for (const dryRun of [true, false]) {
     const result = run({ dryRun });
     assert.equal(result.status, "blocked");
+    assert.equal(result.plans[1]!.coverage, undefined); // Ordinary copy source.
     assert.equal(result.secrets[0]?.file, "sessions/garden/third.session.md");
     assert.equal(result.secrets[0]?.findings[0]?.line, line);
     assert(!lines.join("\n").includes(fake));

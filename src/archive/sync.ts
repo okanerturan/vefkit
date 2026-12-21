@@ -15,6 +15,7 @@ import path from "node:path";
 import { ConfigError, type ArchiveConfig, type ArchiveSource } from "../config.js";
 import { createExcludeMatcher, formatSize, isProtectedPath, type ExcludeMatcher } from "./exclude.js";
 import { scanFile, type SecretFinding } from "./secrets.js";
+import type { SessionCoverage } from "./session-coverage.js";
 import { planSessions, type SessionInput } from "./session-plan.js";
 
 /** An archive destination passes through a symlink. Not a ConfigError: the CLI maps it to exit code 3. */
@@ -33,6 +34,8 @@ export interface SkippedEntry {
   /** path relative to the source root */
   rel: string;
   reason: string;
+  /** A selected session failed to convert, distinct from a walk exclusion. */
+  conversion?: true;
 }
 
 export interface SourcePlan {
@@ -40,6 +43,8 @@ export interface SourcePlan {
   missing: boolean;
   add: PlannedFile[];
   modify: PlannedFile[];
+  /** Only present for a Markdown source that was actually visited. */
+  coverage?: SessionCoverage;
   /** files to delete from the archive (mirror mode), relative to the repo */
   remove: string[];
   unchanged: number;

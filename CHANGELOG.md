@@ -19,6 +19,9 @@ All notable changes to vefkit are listed here. The format follows
 - `vefkit archive` converts Antigravity transcripts and selected OpenCode 2.x
   and Meta Muse Code CLI exports to Markdown. Set `sessionFormat` on each
   Markdown source. Existing Claude Code configs keep working. By @okanerturan in #176.
+- `vefkit archive` reports session coverage per Markdown source, groups skipped
+  inputs by reason and warns when earlier messages change or disappear.
+  The same report appears with `--dry-run`. By @okanerturan.
 - `vefkit doctor --sessions` locates Antigravity, OpenCode, Muse Code, Claude
   Code, Codex, Cursor and Gemini CLI session files without reading their contents.
   Use `--home <folder>` to check a mounted backup. By @okanerturan in #170.
